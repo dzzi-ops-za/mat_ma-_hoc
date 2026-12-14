@@ -1,6 +1,5 @@
 import os
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime
 
 from flask import Flask, render_template
 
@@ -74,11 +73,9 @@ def _register_error_handlers(app: Flask) -> None:
 
 
 def _register_template_filters(app: Flask) -> None:
-    tz = ZoneInfo(app.config["DISPLAY_TZ"])
+    from .clock import format_local
 
     @app.template_filter("localtime")
     def localtime(value: datetime | None, fmt: str = "%d/%m/%Y %H:%M:%S") -> str:
         """Thời gian lưu trong CSDL là UTC; đổi sang múi giờ hiển thị (mặc định giờ Việt Nam)."""
-        if value is None:
-            return ""
-        return value.replace(tzinfo=timezone.utc).astimezone(tz).strftime(fmt)
+        return format_local(value, app.config["DISPLAY_TZ"], fmt)

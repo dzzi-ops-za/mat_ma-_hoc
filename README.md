@@ -4,8 +4,10 @@ Website Flask có hai vai trò: **giảng viên** và **sinh viên**. QR chứa 
 điểm danh và thẻ **HMAC-SHA256** do máy chủ ký. Máy chủ xác minh chữ ký, thời hạn,
 trạng thái phiên và chặn điểm danh lặp.
 
-> Tiến độ: **B1–B5 đã xong**: quản lý lớp/sinh viên, module HMAC, tạo phiên, chiếu QR xoay vòng,
-> quét QR và xác minh điểm danh. B6–B8 (xuất kết quả, báo cáo kiểm thử, hoàn thiện) làm tiếp.
+Tài liệu:
+- [Báo cáo kỹ thuật](docs/BAO_CAO_KY_THUAT.md)
+- [Kịch bản kiểm thử](docs/KICH_BAN_KIEM_THU.md)
+- [Kết quả kiểm thử](docs/KET_QUA_KIEM_THU.md)
 
 ## 1. Yêu cầu
 - Python 3.11 trở lên (đã thử trên 3.14)
@@ -40,7 +42,8 @@ Tài khoản mẫu chỉ dùng cho môi trường phát triển. Xóa và tạo 
 ## 4. Kiểm thử
 
 ```bash
-python -m pytest -v                 # 96 test tự động
+python -m pytest -v                 # 103 test tự động
+python -m scripts.test_report       # chạy test và sinh docs/KET_QUA_KIEM_THU.md
 python -m scripts.demo_token        # minh họa: QR hợp lệ, bị sửa, giả mạo, hết hạn, sai định dạng
 ```
 
@@ -78,6 +81,13 @@ Mọi lượt (kể cả bị từ chối) ghi vào checkin_attempts kèm lý do
 | `NOT_ENROLLED` | 403 | SV không thuộc lớp |
 | `DUPLICATE` | 409 | Đã điểm danh trong phiên này |
 
+## 4d. Kết quả và xuất file
+- Trang phiên đã đóng hoặc hết hạn hiện danh sách lớp (người vắng tô đỏ) và nhật ký các lượt bị từ chối.
+- **Xuất Excel / Xuất CSV** theo từng phiên: STT, MSSV, họ tên, trạng thái, giờ điểm danh, IP.
+- **Tổng hợp điểm danh** theo lớp: bảng sinh viên × phiên, số buổi có mặt, tỷ lệ %; xuất được Excel/CSV.
+- File CSV có BOM UTF-8 để Excel hiển thị đúng tiếng Việt. Các ô bắt đầu bằng `= + - @` được thêm
+  dấu `'` để chống formula injection.
+
 ## 5. Cấu trúc thư mục
 
 ```
@@ -89,13 +99,15 @@ app/
   crypto/qr_token.py   ký / xác minh token QR (HMAC-SHA256)
   services/checkin.py  các bước xác minh điểm danh + ghi nhật ký
   services/qr_image.py sinh QR dạng SVG ở máy chủ
+  services/export.py   bảng có mặt/vắng, tổng hợp lớp, xuất CSV/XLSX
   api/routes.py        POST /api/checkin (JSON)
   auth/                đăng nhập, đăng xuất, decorator role_required
   lecturer/            quản lý lớp, sinh viên, nhập CSV; sessions.py: phiên + chiếu QR
   student/             trang sinh viên, quét QR, xác nhận điểm danh
   services/students.py nghiệp vụ tạo SV, thêm vào lớp, nhập CSV
   templates/           giao diện Jinja2 + Bootstrap
-scripts/               gen_env, seed, demo_token
+scripts/               gen_env, seed, demo_token, test_report
+docs/                  báo cáo kỹ thuật, kịch bản kiểm thử, kết quả kiểm thử
 samples/               file CSV mẫu
 tests/                 pytest
 ```

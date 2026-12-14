@@ -7,6 +7,7 @@
     <div class="text-muted">Sĩ số: {{ classroom.enrollments|length }}</div>
   </div>
   <div>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('lecturer.class_report', class_id=classroom.id) }}">Tổng hợp điểm danh</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lecturer.class_edit', class_id=classroom.id) }}">Sửa</a>
     <form method="post" action="{{ url_for('lecturer.class_delete', class_id=classroom.id) }}" class="d-inline"
           onsubmit="return confirm('Xóa lớp {{ classroom.code }}?');">

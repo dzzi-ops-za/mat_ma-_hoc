@@ -14,13 +14,19 @@
       · QR đổi mỗi {{ sess.rotate_seconds }} giây
     </div>
   </div>
-  {% if sess.status == 'OPEN' %}
-  <form method="post" action="{{ url_for('lecturer.session_close', session_id=sess.id) }}"
-        onsubmit="return confirm('Đóng phiên điểm danh? Sinh viên sẽ không thể điểm danh nữa.');">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-danger">Đóng phiên</button>
-  </form>
-  {% endif %}
+  <div class="text-end">
+    <div class="btn-group mb-2">
+      <a class="btn btn-outline-success" href="{{ url_for('lecturer.session_export', session_id=sess.id, fmt='xlsx') }}">Xuất Excel</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('lecturer.session_export', session_id=sess.id, fmt='csv') }}">Xuất CSV</a>
+    </div>
+    {% if sess.status == 'OPEN' %}
+    <form method="post" action="{{ url_for('lecturer.session_close', session_id=sess.id) }}"
+          onsubmit="return confirm('Đóng phiên điểm danh? Sinh viên sẽ không thể điểm danh nữa.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger">Đóng phiên</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
 
 <div class="row g-3">
@@ -63,6 +69,25 @@
     </div>
   </div>
 </div>
+
+{% if state != 'ACTIVE' %}
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between">
+    <span>Danh sách lớp</span>
+    <span>Vắng: <strong class="text-danger">{{ absent|length }}</strong></span>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0">
+      <thead><tr>{% for h in table.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in table.rows %}
+        <tr class="{{ 'table-danger' if row[3] == 'Vắng' else '' }}">{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 {% if attempts %}
 <div class="card mt-3">

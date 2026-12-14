@@ -88,8 +88,13 @@ def session_detail(session_id: str):
         .order_by(CheckinAttempt.at.desc())
         .limit(50)
     ).scalars().all()
+    from ..services.export import ABSENT, session_table
+
+    table = session_table(sess, current_app.config["DISPLAY_TZ"])
+    absent = [row for row in table.rows if row[3] == ABSENT]
     return render_template(
-        "lecturer/session_detail.html", sess=sess, records=records, attempts=attempts
+        "lecturer/session_detail.html", sess=sess, records=records, attempts=attempts,
+        table=table, absent=absent,
     )
 
 
@@ -161,3 +166,59 @@ def session_close(session_id: str):
         db.session.commit()
         flash("Đã đóng phiên điểm danh.", "success")
     return redirect(url_for("lecturer.session_detail", session_id=sess.id))
+
+
+# ---------------------------------------------------------------- B6: kết quả và xuất file
+
+EXPORT_FORMATS = {
+    "csv": ("text/csv; charset=utf-8", "csv"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+}
+
+
+def _send_table(table, fmt: str, filename_parts: list[str]):
+    from flask import Response
+
+    from ..services.export import safe_filename, to_csv, to_xlsx
+
+    if fmt not in EXPORT_FORMATS:
+        abort(400)
+    mimetype, ext = EXPORT_FORMATS[fmt]
+    data = to_csv(table) if fmt == "csv" else to_xlsx(table)
+    filename = f"{safe_filename(*filename_parts)}.{ext}"
+    resp = Response(data, mimetype=mimetype)
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@bp.get("/sessions/<session_id>/export")
+@lecturer_only
+def session_export(session_id: str):
+    from ..services.export import session_table
+
+    sess = own_session_or_404(session_id)
+    table = session_table(sess, current_app.config["DISPLAY_TZ"])
+    date = clock.format_local(sess.starts_at, current_app.config["DISPLAY_TZ"], "%Y%m%d-%H%M")
+    return _send_table(table, request.args.get("fmt", "csv"),
+                       ["diem-danh", sess.classroom.code, date])
+
+
+@bp.get("/classes/<int:class_id>/report")
+@lecturer_only
+def class_report(class_id: int):
+    from ..services.export import class_summary_table
+
+    classroom = own_class_or_404(class_id)
+    table = class_summary_table(classroom, current_app.config["DISPLAY_TZ"])
+    return render_template("lecturer/class_report.html", classroom=classroom, table=table)
+
+
+@bp.get("/classes/<int:class_id>/report/export")
+@lecturer_only
+def class_report_export(class_id: int):
+    from ..services.export import class_summary_table
+
+    classroom = own_class_or_404(class_id)
+    table = class_summary_table(classroom, current_app.config["DISPLAY_TZ"])
+    return _send_table(table, request.args.get("fmt", "csv"), ["tong-hop", classroom.code])

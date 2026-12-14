@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Tổng hợp {{ classroom.code }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <a href="{{ url_for('lecturer.class_detail', class_id=classroom.id) }}">&larr; {{ classroom.code }}</a>
+    <h1 class="h3 mb-0">{{ table.title }}</h1>
+    <div class="text-muted">{% for k, v in table.meta %}{{ k }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  </div>
+  <div class="btn-group">
+    <a class="btn btn-outline-success" href="{{ url_for('lecturer.class_report_export', class_id=classroom.id, fmt='xlsx') }}">Xuất Excel</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('lecturer.class_report_export', class_id=classroom.id, fmt='csv') }}">Xuất CSV</a>
+  </div>
+</div>
+<div class="table-responsive">
+<table class="table table-sm table-bordered bg-white text-center align-middle">
+  <thead class="table-light"><tr>{% for h in table.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in table.rows %}
+    <tr>
+      <td>{{ row[0] }}</td><td>{{ row[1] }}</td><td class="text-start">{{ row[2] }}</td>
+      {% for mark in row[3:-2] %}<td class="{{ 'table-success' if mark else 'table-danger' }}">{{ '✓' if mark else '–' }}</td>{% endfor %}
+      <td>{{ row[-2] }}</td><td>{{ row[-1] }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ table.headers|length }}" class="text-muted">Lớp chưa có sinh viên.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
