@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Sinh viên{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Tài khoản sinh viên</h1>
+  <a class="btn btn-primary" href="{{ url_for('lecturer.student_new') }}">+ Tạo tài khoản</a>
+</div>
+<form class="mb-3" method="get">
+  <div class="input-group" style="max-width: 420px">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Tìm theo MSSV, họ tên, tài khoản">
+    <button class="btn btn-outline-secondary">Tìm</button>
+  </div>
+</form>
+<table class="table table-striped bg-white">
+  <thead><tr><th>MSSV</th><th>Họ tên</th><th>Tài khoản</th><th>Lớp</th></tr></thead>
+  <tbody>
+  {% for s in students %}
+    <tr>
+      <td>{{ s.student_code }}</td><td>{{ s.full_name }}</td><td>{{ s.username }}</td>
+      <td>{% for e in s.enrollments %}<span class="badge bg-secondary">{{ e.classroom.code }}</span> {% endfor %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="text-muted">Không có sinh viên.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

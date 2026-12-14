@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Xác nhận điểm danh{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-body p-4 text-center">
+        <h1 class="h4">Xác nhận điểm danh</h1>
+        <p>Tài khoản: <strong>{{ current_user.full_name }}</strong> ({{ current_user.student_code }})</p>
+        {% if token %}
+        <form method="post" action="{{ url_for('student.checkin_submit') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="token" value="{{ token }}">
+          <button class="btn btn-success btn-lg w-100" autofocus>Điểm danh</button>
+        </form>
+        <p class="text-muted small mt-2">Mã QR đổi sau vài giây, hãy bấm ngay.</p>
+        {% else %}
+        <div class="alert alert-warning">Không có mã QR. Hãy quét lại.</div>
+        {% endif %}
+        <a href="{{ url_for('student.scan') }}">Mở trình quét QR</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

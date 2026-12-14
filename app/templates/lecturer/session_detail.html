@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Phiên: {{ sess.title }}{% endblock %}
+{% set state = sess.state() %}
+{% set state_label = {'ACTIVE': ('Đang mở', 'success'), 'PENDING': ('Chưa bắt đầu', 'secondary'),
+                      'EXPIRED': ('Đã hết hạn', 'warning'), 'CLOSED': ('Đã đóng', 'dark')}[state] %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <a href="{{ url_for('lecturer.class_detail', class_id=sess.class_id) }}">&larr; {{ sess.classroom.code }}</a>
+    <h1 class="h3 mb-0">{{ sess.title }}
+      <span id="state-badge" class="badge bg-{{ state_label[1] }} align-middle fs-6">{{ state_label[0] }}</span></h1>
+    <div class="text-muted small">
+      Mã phiên: <code>{{ sess.id }}</code> · Bắt đầu {{ sess.starts_at|localtime }} · Hết hạn {{ sess.expires_at|localtime }}
+      · QR đổi mỗi {{ sess.rotate_seconds }} giây
+    </div>
+  </div>
+  {% if sess.status == 'OPEN' %}
+  <form method="post" action="{{ url_for('lecturer.session_close', session_id=sess.id) }}"
+        onsubmit="return confirm('Đóng phiên điểm danh? Sinh viên sẽ không thể điểm danh nữa.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger">Đóng phiên</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  {% if state == 'ACTIVE' %}
+  <div class="col-lg-6">
+    <div class="card" id="qr-card">
+      <div class="card-body text-center bg-white">
+        <div id="qr-box" class="mx-auto" style="max-width: 480px; aspect-ratio: 1">Đang tạo QR…</div>
+        <div class="mt-2 fs-5">QR đổi sau <strong id="qr-countdown">–</strong> giây</div>
+        <div class="text-muted">Phiên còn <strong id="remaining">–</strong></div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="btn-fullscreen">Toàn màn hình</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{{ 'col-lg-6' if state == 'ACTIVE' else 'col-12' }}">
+    <div class="row g-2 mb-3 text-center">
+      <div class="col"><div class="card card-body"><div class="text-muted small">Có mặt</div>
+        <div class="fs-3 fw-bold text-success"><span id="present">{{ records|length }}</span>/<span id="total">{{ sess.classroom.enrollments|length }}</span></div></div></div>
+      <div class="col"><div class="card card-body"><div class="text-muted small">Lượt bị từ chối</div>
+        <div class="fs-3 fw-bold text-danger" id="rejected">{{ attempts|length }}</div></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Đã điểm danh (mới nhất trước)</div>
+      <div class="card-body p-0" style="max-height: 420px; overflow:auto">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>MSSV</th><th>Họ tên</th><th>Giờ</th>{% if state != 'ACTIVE' %}<th>IP</th>{% endif %}</tr></thead>
+          <tbody id="records">
+          {% for r in records|reverse %}
+            <tr><td>{{ r.student.student_code }}</td><td>{{ r.student.full_name }}</td>
+                <td>{{ r.checked_at|localtime('%H:%M:%S') }}</td>{% if state != 'ACTIVE' %}<td>{{ r.ip }}</td>{% endif %}</tr>
+          {% else %}
+            <tr><td colspan="4" class="text-muted">Chưa có ai điểm danh.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if attempts %}
+<div class="card mt-3">
+  <div class="card-header">Nhật ký lượt bị từ chối (50 gần nhất)</div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Lý do</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for a in attempts %}
+        <tr><td>{{ a.at|localtime }}</td><td>{{ a.user.username if a.user else '' }}</td><td><code>{{ a.reason }}</code></td><td>{{ a.ip }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if state == 'ACTIVE' %}
+<script>
+(function () {
+  const qrUrl = {{ url_for('lecturer.session_qr', session_id=sess.id)|tojson }};
+  const liveUrl = {{ url_for('lecturer.session_live', session_id=sess.id)|tojson }};
+  const qrBox = document.getElementById('qr-box');
+  const countdownEl = document.getElementById('qr-countdown');
+  let nextRefreshAt = 0, stopped = false;
+
+  function stop(msg) {
+    stopped = true;
+    qrBox.innerHTML = '<div class="alert alert-secondary my-5">' + msg + '</div>';
+    setTimeout(() => location.reload(), 1500);
+  }
+
+  async function loadQr() {
+    if (stopped) return;
+    try {
+      const resp = await fetch(qrUrl, {cache: 'no-store'});
+      if (resp.status === 410) return stop('Phiên đã kết thúc.');
+      const data = await resp.json();
+      qrBox.innerHTML = data.svg;  // SVG do máy chủ sinh từ dữ liệu của chính máy chủ
+      nextRefreshAt = Date.now() + data.refresh_in * 1000;
+      setTimeout(loadQr, data.refresh_in * 1000 + 200);
+    } catch (e) {
+      setTimeout(loadQr, 2000);  // mất kết nối tạm thời: thử lại
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function loadLive() {
+    if (stopped) return;
+    try {
+      const data = await (await fetch(liveUrl, {cache: 'no-store'})).json();
+      if (data.state !== 'ACTIVE') return stop('Phiên đã kết thúc.');
+      document.getElementById('present').textContent = data.present;
+      document.getElementById('total').textContent = data.total;
+      document.getElementById('rejected').textContent = data.rejected;
+      const m = Math.floor(data.remaining_seconds / 60), s = data.remaining_seconds % 60;
+      document.getElementById('remaining').textContent = m + ' phút ' + s + ' giây';
+      document.getElementById('records').innerHTML = data.records.length
+        ? data.records.map(r => `<tr><td>${escapeHtml(r.student_code)}</td><td>${escapeHtml(r.full_name)}</td><td>${escapeHtml(r.checked_at)}</td></tr>`).join('')
+        : '<tr><td colspan="3" class="text-muted">Chưa có ai điểm danh.</td></tr>';
+    } catch (e) { /* bỏ qua, lần sau thử lại */ }
+    setTimeout(loadLive, 3000);
+  }
+
+  setInterval(() => {
+    if (nextRefreshAt) countdownEl.textContent = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+  }, 250);
+  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    document.getElementById('qr-card').requestFullscreen?.();
+  });
+
+  loadQr();
+  loadLive();
+})();
+</script>
+{% endif %}
+{% endblock %}

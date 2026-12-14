@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Lớp học của tôi{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Lớp học của tôi</h1>
+  <a class="btn btn-primary" href="{{ url_for('lecturer.class_new') }}">+ Tạo lớp</a>
+</div>
+{% if classes %}
+<table class="table table-hover bg-white">
+  <thead><tr><th>Mã lớp</th><th>Tên lớp</th><th class="text-end">Sĩ số</th><th class="text-end">Số phiên</th></tr></thead>
+  <tbody>
+  {% for c in classes %}
+    <tr>
+      <td><a href="{{ url_for('lecturer.class_detail', class_id=c.id) }}">{{ c.code }}</a></td>
+      <td>{{ c.name }}</td>
+      <td class="text-end">{{ c.enrollments|length }}</td>
+      <td class="text-end">{{ c.sessions|length }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="alert alert-secondary">Bạn chưa có lớp nào.</div>
+{% endif %}
+{% endblock %}

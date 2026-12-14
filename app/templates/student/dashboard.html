@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Lớp của tôi{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-0">Lớp của tôi</h1>
+    <div class="text-muted">MSSV: {{ current_user.student_code }}</div>
+  </div>
+  <a class="btn btn-success btn-lg" href="{{ url_for('student.scan') }}">Quét QR điểm danh</a>
+</div>
+{% if classes %}
+<table class="table table-striped bg-white">
+  <thead><tr><th>Mã lớp</th><th>Tên lớp</th><th>Giảng viên</th></tr></thead>
+  <tbody>
+  {% for c in classes %}
+    <tr><td>{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.lecturer.full_name }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="alert alert-secondary">Bạn chưa được thêm vào lớp nào.</div>
+{% endif %}
+
+<h2 class="h5 mt-4">Lịch sử điểm danh</h2>
+<table class="table table-sm bg-white">
+  <thead><tr><th>Thời gian</th><th>Lớp</th><th>Phiên</th></tr></thead>
+  <tbody>
+  {% for r in history %}
+    <tr><td>{{ r.checked_at|localtime }}</td><td>{{ r.session.classroom.code }}</td><td>{{ r.session.title }}</td></tr>
+  {% else %}
+    <tr><td colspan="3" class="text-muted">Chưa có lần điểm danh nào.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Lớp {{ classroom.code }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-0">{{ classroom.code }} – {{ classroom.name }}</h1>
+    <div class="text-muted">Sĩ số: {{ classroom.enrollments|length }}</div>
+  </div>
+  <div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lecturer.class_edit', class_id=classroom.id) }}">Sửa</a>
+    <form method="post" action="{{ url_for('lecturer.class_delete', class_id=classroom.id) }}" class="d-inline"
+          onsubmit="return confirm('Xóa lớp {{ classroom.code }}?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger btn-sm">Xóa lớp</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Danh sách sinh viên</div>
+      <div class="card-body p-0">
+        {% if classroom.students %}
+        <table class="table table-sm mb-0">
+          <thead><tr><th>#</th><th>MSSV</th><th>Họ tên</th><th>Tài khoản</th><th></th></tr></thead>
+          <tbody>
+          {% for s in classroom.students %}
+            <tr>
+              <td>{{ loop.index }}</td><td>{{ s.student_code }}</td><td>{{ s.full_name }}</td><td>{{ s.username }}</td>
+              <td class="text-end">
+                <form method="post" action="{{ url_for('lecturer.class_remove_student', class_id=classroom.id, student_id=s.id) }}"
+                      onsubmit="return confirm('Xóa {{ s.full_name }} khỏi lớp?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-link btn-sm text-danger p-0">Xóa khỏi lớp</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="p-3 mb-0 text-muted">Lớp chưa có sinh viên.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">Phiên điểm danh</div>
+      <div class="card-body p-0">
+        {% if classroom.sessions %}
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>Tiêu đề</th><th>Bắt đầu</th><th>Hết hạn</th><th>Trạng thái</th><th class="text-end">Có mặt</th></tr></thead>
+          <tbody>
+          {% set labels = {'ACTIVE': ('Đang mở', 'success'), 'PENDING': ('Chưa bắt đầu', 'secondary'),
+                           'EXPIRED': ('Hết hạn', 'warning'), 'CLOSED': ('Đã đóng', 'dark')} %}
+          {% for ss in classroom.sessions %}
+            {% set st = labels[ss.state()] %}
+            <tr><td><a href="{{ url_for('lecturer.session_detail', session_id=ss.id) }}">{{ ss.title }}</a></td>
+                <td>{{ ss.starts_at|localtime('%d/%m/%Y %H:%M') }}</td>
+                <td>{{ ss.expires_at|localtime('%d/%m/%Y %H:%M') }}</td>
+                <td><span class="badge bg-{{ st[1] }}">{{ st[0] }}</span></td>
+                <td class="text-end">{{ ss.records|length }}/{{ classroom.enrollments|length }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="p-3 mb-0 text-muted">Chưa có phiên nào.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3 border-primary">
+      <div class="card-header bg-primary text-white">Mở phiên điểm danh</div>
+      <form method="post" action="{{ url_for('lecturer.session_new', class_id=classroom.id) }}" class="card-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label" for="title">Tiêu đề</label>
+          <input class="form-control" id="title" name="title" required maxlength="200" placeholder="VD: Buổi 5 – Chữ ký số">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col">
+            <label class="form-label" for="duration_minutes">Thời lượng (phút)</label>
+            <input class="form-control" id="duration_minutes" name="duration_minutes" type="number"
+                   min="1" max="{{ config.SESSION_MAX_MINUTES }}" value="15" required>
+          </div>
+          <div class="col">
+            <label class="form-label" for="rotate_seconds">Đổi QR (giây)</label>
+            <input class="form-control" id="rotate_seconds" name="rotate_seconds" type="number"
+                   min="{{ config.QR_ROTATE_MIN }}" max="{{ config.QR_ROTATE_MAX }}" value="{{ config.QR_ROTATE_SECONDS }}" required>
+          </div>
+        </div>
+        <button class="btn btn-primary w-100">Mở phiên và chiếu QR</button>
+      </form>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Thêm sinh viên theo MSSV</div>
+      <form method="post" action="{{ url_for('lecturer.class_add_student', class_id=classroom.id) }}" class="card-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="input-group">
+          <input class="form-control" name="student_code" placeholder="VD: SV001" required>
+          <button class="btn btn-primary">Thêm</button>
+        </div>
+        <div class="form-text">Sinh viên phải có tài khoản trước (<a href="{{ url_for('lecturer.student_new') }}">tạo mới</a>).</div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-header">Nhập từ file CSV</div>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('lecturer.class_import_students', class_id=classroom.id) }}" class="card-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control mb-2" type="file" name="file" accept=".csv,text/csv" required>
+        <button class="btn btn-outline-primary w-100">Nhập</button>
+        <div class="form-text">
+          Cột bắt buộc: <code>student_code,full_name</code>; tùy chọn: <code>username,password</code>.
+          SV chưa có tài khoản sẽ được tạo; thiếu mật khẩu thì hệ thống sinh ngẫu nhiên.
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

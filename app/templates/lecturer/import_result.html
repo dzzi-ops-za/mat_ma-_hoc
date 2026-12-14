@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Kết quả nhập CSV{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Kết quả nhập CSV – lớp {{ classroom.code }}</h1>
+<ul>
+  <li>Thêm vào lớp: <strong>{{ result.enrolled|length }}</strong></li>
+  <li>Đã có trong lớp từ trước: <strong>{{ result.already_in_class|length }}</strong></li>
+  <li>Tài khoản mới tạo: <strong>{{ result.created|length }}</strong></li>
+  <li>Dòng lỗi: <strong>{{ result.errors|length }}</strong></li>
+</ul>
+
+{% set generated = result.created|selectattr(1)|list %}
+{% if generated %}
+<div class="alert alert-warning">
+  Mật khẩu dưới đây chỉ hiển thị <strong>một lần</strong>. Hãy lưu lại và phát cho sinh viên.
+</div>
+<table class="table table-sm bg-white">
+  <thead><tr><th>MSSV</th><th>Họ tên</th><th>Tài khoản</th><th>Mật khẩu cấp mới</th></tr></thead>
+  <tbody>
+  {% for user, pw in generated %}
+    <tr><td>{{ user.student_code }}</td><td>{{ user.full_name }}</td><td>{{ user.username }}</td><td><code>{{ pw }}</code></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if result.errors %}
+<h2 class="h5">Dòng bị bỏ qua</h2>
+<table class="table table-sm bg-white">
+  <thead><tr><th>Dòng</th><th>Lý do</th></tr></thead>
+  <tbody>
+  {% for line, reason in result.errors %}<tr><td>{{ line }}</td><td>{{ reason }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<a class="btn btn-primary" href="{{ url_for('lecturer.class_detail', class_id=classroom.id) }}">Về lớp</a>
+{% endblock %}

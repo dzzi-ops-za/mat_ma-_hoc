@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sửa lớp' if classroom else 'Tạo lớp' }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ 'Sửa lớp ' ~ classroom.code if classroom else 'Tạo lớp mới' }}</h1>
+<form method="post" class="card card-body bg-white" style="max-width: 560px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label class="form-label" for="code">Mã lớp</label>
+    <input class="form-control" id="code" name="code" value="{{ form.code }}" required maxlength="32" placeholder="VD: ATTT01">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="name">Tên lớp</label>
+    <input class="form-control" id="name" name="name" value="{{ form.name }}" required maxlength="200">
+  </div>
+  <div>
+    <button class="btn btn-primary">Lưu</button>
+    <a class="btn btn-link" href="{{ url_for('lecturer.class_detail', class_id=classroom.id) if classroom else url_for('lecturer.dashboard') }}">Hủy</a>
+  </div>
+</form>
+{% endblock %}

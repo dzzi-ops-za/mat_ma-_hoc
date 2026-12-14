@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Quét QR điểm danh{% endblock %}
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <h1 class="h4 mb-3">Quét QR điểm danh</h1>
+    <div id="result" class="mb-3"></div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <div id="reader" class="mx-auto" style="max-width: 420px"></div>
+        <button id="btn-camera" class="btn btn-primary w-100 mt-2">Bật camera</button>
+        <div id="camera-note" class="form-text">
+          Camera trên trình duyệt chỉ hoạt động qua HTTPS hoặc localhost.
+          Cách khác: dùng ứng dụng camera của điện thoại để mở đường link trong QR.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Hoặc dán mã / đường link QR</div>
+      <form id="manual-form" class="card-body">
+        <textarea id="manual-token" class="form-control mb-2" rows="3" placeholder="Dán token hoặc URL chứa ?t=..." required></textarea>
+        <button class="btn btn-outline-primary w-100">Gửi điểm danh</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const resultEl = document.getElementById('result');
+  let busy = false, scanner = null;
+
+  function show(ok, message, code) {
+    resultEl.className = 'alert alert-' + (ok ? 'success' : 'danger');
+    resultEl.textContent = (ok ? '✅ ' : '❌ ') + message + (ok ? '' : ' (' + code + ')');
+  }
+
+  async function submit(token) {
+    if (busy) return;
+    busy = true;
+    try {
+      const resp = await fetch({{ url_for('api.checkin')|tojson }}, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+        body: JSON.stringify({token}),
+      });
+      const data = await resp.json().catch(() => ({ok: false, message: 'Lỗi máy chủ', code: resp.status}));
+      show(data.ok, data.message, data.code);
+      if ((data.ok || data.code === 'DUPLICATE') && scanner) { await scanner.stop().catch(() => {}); scanner = null; }
+    } catch (e) {
+      show(false, 'Không kết nối được máy chủ', 'NETWORK');
+    } finally {
+      setTimeout(() => { busy = false; }, 1500);  // tránh gửi liên tục khi camera vẫn thấy QR
+    }
+  }
+
+  document.getElementById('manual-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submit(document.getElementById('manual-token').value.trim());
+  });
+
+  document.getElementById('btn-camera').addEventListener('click', async () => {
+    if (typeof Html5Qrcode === 'undefined') {
+      return show(false, 'Không tải được thư viện quét QR (cần Internet). Hãy dán mã thủ công.', 'NO_LIB');
+    }
+    if (!window.isSecureContext) {
+      return show(false, 'Trình duyệt chỉ cho dùng camera qua HTTPS. Hãy mở link trong QR bằng ứng dụng camera.', 'INSECURE');
+    }
+    scanner = new Html5Qrcode('reader');
+    try {
+      await scanner.start({facingMode: 'environment'}, {fps: 10, qrbox: 250}, (text) => submit(text));
+      document.getElementById('btn-camera').classList.add('d-none');
+    } catch (e) {
+      show(false, 'Không mở được camera: ' + e, 'CAMERA');
+    }
+  });
+})();
+</script>
+{% endblock %}

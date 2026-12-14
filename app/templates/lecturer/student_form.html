@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Tạo tài khoản sinh viên{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Tạo tài khoản sinh viên</h1>
+<form method="post" class="card card-body bg-white" style="max-width: 560px" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label class="form-label" for="student_code">MSSV</label>
+    <input class="form-control" id="student_code" name="student_code" value="{{ form.student_code }}" required maxlength="32">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="full_name">Họ tên</label>
+    <input class="form-control" id="full_name" name="full_name" value="{{ form.full_name }}" required maxlength="120">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="username">Tên đăng nhập</label>
+    <input class="form-control" id="username" name="username" value="{{ form.username }}" required maxlength="64">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="password">Mật khẩu ban đầu</label>
+    <input class="form-control" id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+  </div>
+  <div>
+    <button class="btn btn-primary">Tạo</button>
+    <a class="btn btn-link" href="{{ url_for('lecturer.students') }}">Hủy</a>
+  </div>
+</form>
+{% endblock %}
